@@ -1,0 +1,29 @@
+{
+  "name": "exchanger-wss",
+  "version": "1.0.0",
+  "description": "WebSocket service for exchange routes and calculations",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "keywords": ["websocket", "exchange", "realtime"],
+  "author": "BoxExchanger Team",
+  "license": "ISC",
+  "dependencies": {
+    "ws": "^8.18.0",
+    "mongoose": "^8.9.5",
+    "redis": "^4.7.0",
+    "bignumber.js": "^9.1.2",
+    "dotenv": "^16.4.7",
+    "cookie": "^0.7.2",
+    "express-session": "^1.18.1",
+    "connect-redis": "^7.1.1",
+    "winston": "^3.17.0",
+    "lodash": "^4.17.21"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  }
+}
+

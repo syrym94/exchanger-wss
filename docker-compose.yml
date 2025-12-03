@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  exchanger-wss:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: exchanger-wss
+    restart: unless-stopped
+    ports:
+      - "${WSS_PORT:-8080}:8080"
+    environment:
+      - NODE_ENV=${NODE_ENV:-production}
+      - MONGO_URI=${MONGO_URI}
+      - REDIS_URI=${REDIS_URI}
+      - WSS_PORT=8080
+      - WSS_HOST=0.0.0.0
+      - SESSION_SECRET=${SESSION_SECRET}
+      - SESSION_NAME=${SESSION_NAME:-connect.sid}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - exchanger-network
+    depends_on:
+      - redis
+      - mongodb
+    healthcheck:
+      test: ["CMD", "node", "-e", "const ws = require('ws'); const client = new ws('ws://localhost:8080'); client.on('open', () => { client.close(); process.exit(0); }); client.on('error', () => { process.exit(1); });"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    container_name: exchanger-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - exchanger-network
+    command: redis-server --appendonly yes
+
+  mongodb:
+    image: mongo:7
+    container_name: exchanger-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_ROOT_USER:-admin}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD:-password}
+    volumes:
+      - mongodb-data:/data/db
+    networks:
+      - exchanger-network
+
+volumes:
+  redis-data:
+    driver: local
+  mongodb-data:
+    driver: local
+
+networks:
+  exchanger-network:
+    driver: bridge
+

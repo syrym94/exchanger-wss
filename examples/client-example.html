@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exchanger WSS Client Example</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .container {
+            border: 1px solid #ddd;
+            padding: 20px;
+            border-radius: 8px;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .connected {
+            background: #d4edda;
+            color: #155724;
+        }
+        .disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        input, button {
+            padding: 8px;
+            margin: 5px;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        #messages {
+            border: 1px solid #ddd;
+            padding: 10px;
+            margin-top: 20px;
+            max-height: 400px;
+            overflow-y: auto;
+            background: #f8f9fa;
+        }
+        .message {
+            margin: 5px 0;
+            padding: 8px;
+            background: white;
+            border-radius: 4px;
+        }
+        .message-sent {
+            border-left: 3px solid #007bff;
+        }
+        .message-received {
+            border-left: 3px solid #28a745;
+        }
+        .message-error {
+            border-left: 3px solid #dc3545;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Exchanger WebSocket Client</h1>
+        
+        <div id="status" class="status disconnected">Disconnected</div>
+        
+        <div>
+            <h3>Connection</h3>
+            <input type="text" id="wsUrl" value="ws://localhost:8080" style="width: 300px">
+            <button onclick="connect()">Connect</button>
+            <button onclick="disconnect()">Disconnect</button>
+        </div>
+
+        <div>
+            <h3>Get Route</h3>
+            <input type="text" id="routeId" placeholder="Route ID" style="width: 300px">
+            <button onclick="getRoute()">Get Route</button>
+        </div>
+
+        <div>
+            <h3>Calculate</h3>
+            <input type="text" id="calcRouteId" placeholder="Route ID" style="width: 200px">
+            <input type="number" id="inAmount" placeholder="In Amount" style="width: 100px">
+            <input type="text" id="promocode" placeholder="Promo Code (optional)" style="width: 100px">
+            <button onclick="calculate()">Calculate</button>
+        </div>
+
+        <div id="messages"></div>
+    </div>
+
+    <script>
+        let ws = null;
+        const messagesDiv = document.getElementById('messages');
+        const statusDiv = document.getElementById('status');
+
+        function addMessage(message, type = 'received') {
+            const div = document.createElement('div');
+            div.className = `message message-${type}`;
+            div.innerHTML = `
+                <strong>${type.toUpperCase()}:</strong><br>
+                <pre>${JSON.stringify(message, null, 2)}</pre>
+            `;
+            messagesDiv.insertBefore(div, messagesDiv.firstChild);
+        }
+
+        function updateStatus(connected) {
+            if (connected) {
+                statusDiv.className = 'status connected';
+                statusDiv.textContent = 'Connected';
+            } else {
+                statusDiv.className = 'status disconnected';
+                statusDiv.textContent = 'Disconnected';
+            }
+        }
+
+        function connect() {
+            const url = document.getElementById('wsUrl').value;
+            
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                alert('Already connected!');
+                return;
+            }
+
+            ws = new WebSocket(url);
+
+            ws.onopen = () => {
+                console.log('Connected to WebSocket');
+                updateStatus(true);
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const message = JSON.parse(event.data);
+                    addMessage(message, message.type === 'error' ? 'error' : 'received');
+                } catch (error) {
+                    console.error('Failed to parse message:', error);
+                }
+            };
+
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                addMessage({ error: 'Connection error' }, 'error');
+            };
+
+            ws.onclose = () => {
+                console.log('Disconnected from WebSocket');
+                updateStatus(false);
+            };
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+        }
+
+        function getRoute() {
+            const routeId = document.getElementById('routeId').value;
+            
+            if (!routeId) {
+                alert('Please enter a route ID');
+                return;
+            }
+
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert('Not connected!');
+                return;
+            }
+
+            const message = {
+                type: 'get_route',
+                routeId: routeId
+            };
+
+            ws.send(JSON.stringify(message));
+            addMessage(message, 'sent');
+        }
+
+        function calculate() {
+            const routeId = document.getElementById('calcRouteId').value;
+            const inAmount = parseFloat(document.getElementById('inAmount').value);
+            const promocode = document.getElementById('promocode').value;
+
+            if (!routeId || !inAmount) {
+                alert('Please enter route ID and amount');
+                return;
+            }
+
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert('Not connected!');
+                return;
+            }
+
+            const message = {
+                type: 'calculate',
+                routeId: routeId,
+                inAmount: inAmount
+            };
+
+            if (promocode) {
+                message.promocode = promocode;
+            }
+
+            ws.send(JSON.stringify(message));
+            addMessage(message, 'sent');
+        }
+
+        // Auto-connect on load
+        window.onload = () => {
+            // Uncomment to auto-connect
+            // connect();
+        };
+    </script>
+</body>
+</html>
+
